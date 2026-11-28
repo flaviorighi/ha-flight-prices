@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import threading
 from typing import Any
 
 # Home Assistant's entry ids are ULIDs: no dots or slashes can lead out of the folder.
@@ -23,6 +24,12 @@ class Store:
 
     def __init__(self, data_dir: Path) -> None:
         self._root = data_dir / "searches"
+        # One write at a time per file, in the order asked: two saves of one search (Ryanair and
+        # Google, or the save of a search being stopped) would otherwise share the temporary file,
+        # and an older state could land after a newer one.
+        self._locks: dict[Path, asyncio.Lock] = {}
+        # A cancelled save lets go of its asyncio lock while its thread is still writing.
+        self._writing: dict[Path, threading.Lock] = {}
 
     def _folder(self, search_id: str) -> Path:
         if not valid_id(search_id):
@@ -47,13 +54,18 @@ class Store:
         return await asyncio.to_thread(self._read, self._folder(search_id) / "config.json")
 
     async def save_config(self, search_id: str, config: dict[str, Any]) -> None:
-        await asyncio.to_thread(self._write, self._folder(search_id) / "config.json", config)
+        await self._save(self._folder(search_id) / "config.json", config)
 
     async def load_state(self, search_id: str) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._read, self._folder(search_id) / "state.json")
 
     async def save_state(self, search_id: str, state: dict[str, Any]) -> None:
-        await asyncio.to_thread(self._write, self._folder(search_id) / "state.json", state)
+        await self._save(self._folder(search_id) / "state.json", state)
+
+    async def _save(self, path: Path, data: dict[str, Any]) -> None:
+        text = json.dumps(data, ensure_ascii=False)
+        async with self._locks.setdefault(path, asyncio.Lock()):
+            await asyncio.to_thread(self._write, path, text, self._writing.setdefault(path, threading.Lock()))
 
     async def delete(self, search_id: str) -> None:
         await asyncio.to_thread(shutil.rmtree, self._folder(search_id), True)
@@ -68,9 +80,10 @@ class Store:
         return data if isinstance(data, dict) else None
 
     @staticmethod
-    def _write(path: Path, data: dict[str, Any]) -> None:
+    def _write(path: Path, text: str, lock: threading.Lock) -> None:
         # A new file renamed over the old one: a stop in the middle never leaves half a file.
-        path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        os.replace(temporary, path)
+        with lock:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(text, encoding="utf-8")
+            os.replace(temporary, path)
