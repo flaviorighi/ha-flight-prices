@@ -119,6 +119,8 @@ The Google search runs in the background. Its round stops at the first block (co
 
 ## Installation
 
+**Version 1.0 is a beta.** It moves the search into an app, described below. Version 0.1.1, the latest stable one, needs no app: install only the integration, and the Marketplace keeps you on 0.1.1 unless you turn on beta versions.
+
 Flight Prices has two parts: the **app** searches, outside Home Assistant, and the **integration** brings what it finds into Home Assistant as sensors, with the dashboard card. Install the app first.
 
 **The app, on Home Assistant OS**: **Settings → Apps → Install app**, then **⋮ → Repositories**, add `https://github.com/flaviorighi/ha-flight-prices`, install **Flight Prices** and start it. Home Assistant finds it by itself: Flight Prices shows up as discovered in **Settings → Devices & services**.

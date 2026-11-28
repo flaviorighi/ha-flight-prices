@@ -51,7 +51,7 @@ The tests never reach Ryanair or Google: they read saved answers from `app/tests
 
 The integration installs nothing in Home Assistant. The app's requirements are pinned to exact versions in `app/requirements.txt`, which both the image and the engine's tests install.
 
-[Renovate](https://docs.renovatebot.com) opens the updates on Monday mornings, once a release is at least 7 days old (`renovate.json`). Updates of the test tools and of the GitHub Actions merge themselves when the tests pass. Updates of `app/requirements.txt` and of the image in `app/Dockerfile` are merged by hand after reading the changelog, because they change the code that searches, and they reach users only with a release. `fast-flights` builds the Google Flights search, so check a real search after updating it.
+[Renovate](https://docs.renovatebot.com) opens the updates once a release is at least 7 days old (`renovate.json`). Updates of the test tools and of the GitHub Actions merge themselves when the tests pass. Updates of `app/requirements.txt` and of the image in `app/Dockerfile` are merged by hand after reading the changelog, because they change the code that searches, and they reach users only with a release. `fast-flights` builds the Google Flights search, so check a real search after updating it.
 
 ## Releases
 
