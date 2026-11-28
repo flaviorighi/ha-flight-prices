@@ -56,8 +56,8 @@ def test_upcoming_weeks() -> None:
     assert params.upcoming_weeks(date(2026, 11, 7))[0].outbound == date(2026, 11, 13)
 
 
-def test_first_week_skips_the_weeks_before() -> None:
-    params = SearchParams.from_options({**OPTIONS, "first_week": 3})
+def test_start_in_weeks_skips_the_weeks_before() -> None:
+    params = SearchParams.from_options({**OPTIONS, "start_in_weeks": 2})
     weeks = params.upcoming_weeks(date(2026, 11, 4))
     # Numbered from the first week searched, so the sensors stay the same when the option changes.
     assert [(week.number, week.outbound, week.inbound) for week in weeks] == [
@@ -94,12 +94,12 @@ def test_fingerprint_changes_with_the_search() -> None:
     assert params.fingerprint("google") != other.fingerprint("google")
 
 
-def test_fingerprint_of_searches_saved_before_the_first_week() -> None:
+def test_fingerprint_of_searches_saved_before_start_in_weeks() -> None:
     # As computed before the option existed: an update must not search everything again.
     params = SearchParams.from_options(OPTIONS)
     assert (params.fingerprint("ryanair"), params.fingerprint("google")) == ("47506f0fe346334f", "fc3c53c932ef6984")
-    assert SearchParams.from_options({**OPTIONS, "first_week": 1}).fingerprint("ryanair") == "47506f0fe346334f"
-    assert SearchParams.from_options({**OPTIONS, "first_week": 2}).fingerprint("ryanair") != "47506f0fe346334f"
+    assert SearchParams.from_options({**OPTIONS, "start_in_weeks": 0}).fingerprint("ryanair") == "47506f0fe346334f"
+    assert SearchParams.from_options({**OPTIONS, "start_in_weeks": 1}).fingerprint("ryanair") != "47506f0fe346334f"
 
 
 def test_google_origins() -> None:

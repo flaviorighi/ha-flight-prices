@@ -55,9 +55,9 @@ def test_google_without_destinations_has_nothing_to_search() -> None:
     assert google_plan(params, params.upcoming_weeks(TODAY)) == []
 
 
-def test_the_first_week_costs_nothing() -> None:
+def test_starting_later_costs_nothing() -> None:
     # Only how many weeks are searched counts, not which.
-    assert count_requests({**OPTIONS_BOTH, "first_week": 5}) == count_requests(OPTIONS_BOTH)
+    assert count_requests({**OPTIONS_BOTH, "start_in_weeks": 5}) == count_requests(OPTIONS_BOTH)
 
 
 def test_the_options_count_the_same_requests() -> None:

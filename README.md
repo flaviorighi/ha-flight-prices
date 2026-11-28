@@ -152,7 +152,7 @@ Then add the integration in **Settings → Devices & services**. The options can
 | Sources | Ryanair, Google Flights or both | Ryanair |
 | Google Flights destinations | Searched only on Google Flights, so Ryanair can keep searching anywhere | empty: the destinations above |
 | Google Flights departure airports | Only these of the departure airports are searched on Google Flights, for example the ones Ryanair does not cover well | empty: all of them |
-| From week | The first week searched: 1 is the coming one, 2 the one after (1 to 52). The weeks before it cost no requests | 1 |
+| Start in (weeks) | How many weeks from now the search starts: 0 is the coming week, 4 about a month from now (0 to 26). The weeks before cost no requests | 0 |
 | Weeks | How many weeks to search, from the first one (1 to 12) | 8 |
 | Outbound day and departure hours | Any weekday; hours from 0 to 24, 24 being midnight | Friday, 19 to 24 |
 | Return day and departure hours | Any weekday; a return day before the outbound day means the week after (Saturday to Monday) | Sunday, 14 to 24 |
