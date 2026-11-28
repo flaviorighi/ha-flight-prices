@@ -19,8 +19,11 @@ from . import const
 from .const import (
     CONF_GOOGLE_INTERVAL,
     CONF_RYANAIR_INTERVAL,
+    CONF_START_IN_WEEKS,
     DEFAULT_GOOGLE_HOURS,
     DEFAULT_RYANAIR_HOURS,
+    DEFAULT_START_IN_WEEKS,
+    MAX_START_IN_WEEKS,
     SOURCE_GOOGLE,
     SOURCE_RYANAIR,
     TRIPS_PER_WEEK,
@@ -77,6 +80,8 @@ class SearchConfig:
             ):
                 if not 1 <= int(config.options.get(key, default)) <= 168:
                     raise ValueError(f"{key} out of range")
+            if not 0 <= int(config.options.get(CONF_START_IN_WEEKS, DEFAULT_START_IN_WEEKS)) <= MAX_START_IN_WEEKS:
+                raise ValueError(f"{CONF_START_IN_WEEKS} out of range")
         except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as err:
             raise InvalidConfig(f"invalid search: {err!r}") from err
         return config

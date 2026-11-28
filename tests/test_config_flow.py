@@ -144,7 +144,14 @@ async def test_create_anywhere(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Weekend"
     assert result["data"] == {"url": APP}
-    assert result["options"] == {**OPTIONS, "weeks": 8}
+    assert result["options"] == {**OPTIONS, "start_in_weeks": 0, "weeks": 8}
+
+
+async def test_create_starting_later(hass: HomeAssistant) -> None:
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {**FORM, "start_in_weeks": 4})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["start_in_weeks"] == 4
 
 
 @pytest.mark.parametrize(

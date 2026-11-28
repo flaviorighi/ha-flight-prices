@@ -80,7 +80,9 @@ The requests of a setting are counted in [How many requests](#how-many-requests)
 
 ![The second half of the form: weeks, days and hours](images/setup-when.png)
 
-**Weeks**: how many weeks ahead, from 1 to 12. The first is the coming one: the week whose outbound day is today or later. Every week has its own sensor (`week_1`, `week_2`…), which moves on by a week as the days go by.
+**Start in (weeks)**: how many weeks from now the search starts, from 0 to 26. With 0 it starts from the coming week: the week whose outbound day is today or later. With 4 it skips the next four weeks, and they cost no requests: useful when you can only travel from a month or so on.
+
+**Weeks**: how many weeks to search, from 1 to 12, starting from the first one. Every week has its own sensor (`week_1`, `week_2`…), numbered from the first week searched, which moves on by a week as the days go by. With "Start in" 2, `week_1` is the third weekend from now.
 
 **Outbound day** and **Return day**: the weekdays of the trip.
 
@@ -127,7 +129,7 @@ The form is the same as for a new search, with the same summary before saving, a
 - **Ryanair search every**: 1 to 24 hours, 3 by default.
 - **Google Flights search every**: 12 to 168 hours, **24 by default and recommended**. Going below a day is rarely worth it, since prices of flights weeks ahead move slowly, and it doubles the requests: a search of 160 requests a round is fine once a day and refused every 12 hours (320 a day, over the limit of 300). Raise it, rather than cutting destinations, if you want a longer list.
 
-After saving, the search reloads. A source searches again **only if what it searches changed**: airports, destinations, days, hours, direct flights, or more weeks than its last search covered. Otherwise the saved trips stay: fewer weeks, other countries left out, other intervals and a change for Google only (Ryanair keeps its trips) need no new search.
+After saving, the search reloads. A source searches again **only if what it searches changed**: airports, destinations, days, hours, direct flights, when it starts, or more weeks than its last search covered. Otherwise the saved trips stay: fewer weeks, other countries left out, other intervals and a change for Google only (Ryanair keeps its trips) need no new search.
 
 ## How many requests
 

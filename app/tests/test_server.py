@@ -117,6 +117,8 @@ async def test_google_limit(client: TestClient) -> None:
         {**body(), "options": {"sources": ["ryanair"]}},
         {**body(ryanair_interval="often")},
         {**body(google_interval=0)},
+        {**body(start_in_weeks=-1)},
+        {**body(start_in_weeks=27)},
         [1, 2],
     ],
 )
