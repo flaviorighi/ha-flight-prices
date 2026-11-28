@@ -1,13 +1,12 @@
-"""Tests for the requests a round makes, which the coordinator runs and the options count."""
+"""Tests for the requests a round makes, which the search runs and the forms count."""
 
 from __future__ import annotations
 
 from datetime import date
 
-from custom_components.flight_prices.config_flow import count_requests
-from custom_components.flight_prices.models import SearchParams
-from custom_components.flight_prices.sources.google import GoogleRequest, plan as google_plan
-from custom_components.flight_prices.sources.ryanair import RyanairRequest, plan as ryanair_plan
+from flight_prices_engine.models import SearchParams
+from flight_prices_engine.plan import GoogleRequest, RyanairRequest, google_plan, ryanair_plan
+from flight_prices_engine.requests import count_requests
 
 from .conftest import OPTIONS
 

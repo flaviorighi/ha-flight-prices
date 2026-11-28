@@ -10,19 +10,18 @@ Everything here blocks: run it in the executor.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time
 import json
 import logging
-from typing import Any, ClassVar
+from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 from fast_flights import FlightQuery, Passengers, create_query
 from primp import Client
 from selectolax.lexbor import LexborHTMLParser
 
-from ..const import SOURCE_GOOGLE
-from ..models import Hours, Leg, SearchParams, Week
+from ..models import Hours, Leg
 from . import SourceBlocked, SourceError
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,6 +30,9 @@ URL = "https://www.google.com/travel/flights"
 # The answer to Google's consent page, as a browser in the EU would send it.
 CONSENT_COOKIES = "CONSENT=YES+cb.20230810-00-p0.it+FX+874; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAml0IAEaBgiA_LyaBg"
 TIMEOUT = 30.0
+REDIRECTS = (301, 302, 303, 307, 308)
+# Steps of Google's cookie sync (/sgsync) followed before giving up.
+MAX_SYNC_HOPS = 3
 
 
 @dataclass(frozen=True)
@@ -53,27 +55,6 @@ class GoogleFlight:
     destination_name: str | None = None
     # The place searched for (an airport, or a city such as LON), the same for every flight of a page.
     place: Place | None = None
-
-
-@dataclass(frozen=True)
-class GoogleRequest:
-    """The search of one trip: the outbound flights, then the return ones if the outbound found any."""
-
-    week: Week
-    origin: str
-    destination: str
-    # The most requests it makes: one way out, one way back.
-    max_requests: ClassVar[int] = 2
-
-
-def plan(params: SearchParams, weeks: Iterable[Week]) -> list[GoogleRequest]:
-    """The requests of a round, in the order they are made: the coordinator and the options count the same list."""
-    return [
-        GoogleRequest(week, origin, destination)
-        for week in weeks
-        for destination in params.destinations_for(SOURCE_GOOGLE)
-        for origin in params.origins_for(SOURCE_GOOGLE)
-    ]
 
 
 class GoogleSource:
@@ -135,23 +116,74 @@ class GoogleSource:
                 follow_redirects=False,
                 timeout=TIMEOUT,
             )
-        try:
-            response = self._client.get(URL, params=params, headers={"cookie": CONSENT_COOKIES})
-        except Exception as err:  # primp raises its own exception types
-            raise SourceError(f"Google Flights did not answer: {err}") from err
+        response = self._get(URL, params=params, headers={"cookie": CONSENT_COOKIES})
+        location = _redirect(response)
+        if location and _is_sync(location):
+            # A browser follows it, gets its cookies and comes back to the page: so do we, once.
+            _LOGGER.info("Google Flights sent the search through %s", location)
+            self._sync(location)
+            response = self._get(URL, params=params, headers={"cookie": CONSENT_COOKIES})
+            location = _redirect(response)
+        if location is not None:
+            _LOGGER.warning("Google Flights redirected the search to %s", location)
+            raise _blocked(location)
         status = response.status_code
-        if status in (301, 302, 303, 307):
-            location = response.headers.get("location", "")
-            if "consent." in location:
-                raise SourceBlocked("Google Flights asked for cookie consent")
-            if "/sorry/" in location:
-                raise SourceBlocked("Google Flights asked to solve a captcha")
-            raise SourceBlocked(f"Google Flights redirected to {location.split('?')[0]}")
         if status == 429:
             raise SourceBlocked("Google Flights answered HTTP 429, too many requests")
         if status != 200:
             raise SourceError(f"Google Flights answered HTTP {status}")
         return response.text
+
+    def _get(self, url: str, **kwargs: Any) -> Any:
+        assert self._client is not None
+        try:
+            return self._client.get(url, **kwargs)
+        except Exception as err:  # primp raises its own exception types
+            raise SourceError(f"Google Flights did not answer: {err}") from err
+
+    def _sync(self, location: str) -> None:
+        """Follow Google's cookie sync, on Google's own sites, until it sends us back to the search."""
+        for _ in range(MAX_SYNC_HOPS):
+            if not _is_google(location):
+                raise SourceBlocked(f"Google Flights sent the cookie sync to {location.split('?')[0]}")
+            response = self._get(location, headers={"cookie": CONSENT_COOKIES})
+            next_location = _redirect(response, location)
+            if next_location is None or _is_search(next_location):
+                return
+            if "consent." in next_location or "/sorry/" in next_location:
+                _LOGGER.warning("Google Flights cookie sync went to %s", next_location)
+                raise _blocked(next_location)
+            location = next_location
+        raise SourceBlocked("Google Flights cookie sync did not end")
+
+
+def _redirect(response: Any, base: str = URL) -> str | None:
+    """The full address of a redirect, None for any other answer."""
+    if response.status_code not in REDIRECTS:
+        return None
+    return urljoin(base, response.headers.get("location", ""))
+
+
+def _is_google(location: str) -> bool:
+    url = urlsplit(location)
+    host = (url.hostname or "").lower()
+    return url.scheme == "https" and (host == "google.com" or host.endswith(".google.com"))
+
+
+def _is_sync(location: str) -> bool:
+    return _is_google(location) and urlsplit(location).path == "/sgsync"
+
+
+def _is_search(location: str) -> bool:
+    return _is_google(location) and urlsplit(location).path.startswith("/travel/flights")
+
+
+def _blocked(location: str) -> SourceBlocked:
+    if "consent." in location:
+        return SourceBlocked("Google Flights asked for cookie consent")
+    if "/sorry/" in location:
+        return SourceBlocked("Google Flights asked to solve a captcha")
+    return SourceBlocked(f"Google Flights redirected to {location.split('?')[0]}")
 
 
 def parse_page(html: str) -> list[GoogleFlight]:
