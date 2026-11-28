@@ -203,6 +203,57 @@ def test_google_refusals(status: int, location: str, error: type[Exception]) -> 
     assert "SOCS=" in client.return_value.get.call_args.kwargs["headers"]["cookie"]
 
 
+SYNC = "https://www.google.com/sgsync?continue=https://www.google.com/travel/flights?tfs%3Dx"
+
+
+def _answer(status: int, location: str = "", text: str = "") -> MagicMock:
+    return MagicMock(status_code=status, headers={"location": location} if location else {}, text=text)
+
+
+def _google(*answers: MagicMock) -> tuple[list[Any], MagicMock]:
+    """Search MXP-LIS with Google answering in this order; the flights and the client."""
+    source = GoogleSource("EUR", "it")
+    with patch("flight_prices_engine.sources.google.Client") as client:
+        client.return_value.get.side_effect = list(answers)
+        return source.search(OUT, "MXP", "LIS", EVENING, True), client.return_value.get
+
+
+@pytest.mark.parametrize(
+    "sync",
+    [
+        # The sync sends us back to the search.
+        [_answer(302, "https://www.google.com/travel/flights?tfs=x")],
+        # The sync ends on a page of its own, in two steps.
+        [_answer(302, "/sgsync?step=2"), _answer(200)],
+    ],
+)
+def test_google_follows_the_cookie_sync(sync: list[MagicMock]) -> None:
+    flights, get = _google(_answer(302, SYNC), *sync, _answer(200, text=PAGE))
+    assert [f.leg.flight_numbers for f in flights] == [("FR100",), ("U27698",)]
+    urls = [c.args[0] for c in get.call_args_list]
+    assert urls[1] == SYNC
+    assert urls[-1] == "https://www.google.com/travel/flights"
+    assert get.call_args_list[-1].kwargs["params"]["curr"] == "EUR"
+
+
+@pytest.mark.parametrize(
+    ("answers", "message"),
+    [
+        # Sent through the sync again: a block like any other redirect.
+        ([_answer(302, SYNC), _answer(200), _answer(302, SYNC)], "redirected to https://www.google.com/sgsync"),
+        ([_answer(302, SYNC), _answer(302, "https://www.google.com/sorry/index?continue=x")], "captcha"),
+        ([_answer(302, SYNC), _answer(302, "https://consent.google.com/m?continue=x")], "consent"),
+        # Never off Google's own sites.
+        ([_answer(302, SYNC), _answer(302, "https://example.com/sgsync")], "cookie sync to https://example.com"),
+        ([_answer(302, "https://example.com/sgsync")], "redirected to https://example.com/sgsync"),
+        ([_answer(302, SYNC)] + [_answer(302, f"/sgsync?step={n}") for n in range(3)], "did not end"),
+    ],
+)
+def test_google_cookie_sync_that_fails(answers: list[MagicMock], message: str) -> None:
+    with pytest.raises(SourceBlocked, match=message):
+        _google(*answers)
+
+
 def _search(link: str) -> bytes:
     tfs = link.split("tfs=")[1].split("&")[0]
     return base64.urlsafe_b64decode(tfs + "=" * (-len(tfs) % 4))
