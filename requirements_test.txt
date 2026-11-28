@@ -1,6 +1,6 @@
 pytest-homeassistant-custom-component==0.13.375
 pytest-timeout==2.4.0
-ruff==0.14.0
+ruff==0.17.6
 # Same as manifest.json
 fast-flights==3.1.0
 primp==2.0.1
