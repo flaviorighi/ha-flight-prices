@@ -14,6 +14,8 @@ CONF_SOURCES: Final = "sources"
 CONF_GOOGLE_ORIGINS: Final = "google_origins"
 # Destinations searched on Google Flights; empty means the destinations above.
 CONF_GOOGLE_DESTINATIONS: Final = "google_destinations"
+# The first week searched: 1 is the coming one, 2 the one after.
+CONF_FIRST_WEEK: Final = "first_week"
 CONF_WEEKS: Final = "weeks"
 CONF_OUTBOUND_DAY: Final = "outbound_day"
 CONF_OUTBOUND_FROM: Final = "outbound_from"
@@ -33,6 +35,9 @@ SOURCES: Final = (SOURCE_RYANAIR, SOURCE_GOOGLE)
 
 DEFAULT_WEEKS: Final = 8
 MAX_WEEKS: Final = 12
+DEFAULT_FIRST_WEEK: Final = 1
+# About as far ahead as the airlines sell.
+MAX_FIRST_WEEK: Final = 52
 # Friday evening out, Sunday afternoon or evening back. Days follow date.weekday().
 DEFAULT_OUTBOUND_DAY: Final = 4
 DEFAULT_OUTBOUND_FROM: Final = 19

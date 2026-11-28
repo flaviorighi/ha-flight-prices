@@ -17,10 +17,13 @@ import aiohttp
 
 from . import const
 from .const import (
+    CONF_FIRST_WEEK,
     CONF_GOOGLE_INTERVAL,
     CONF_RYANAIR_INTERVAL,
+    DEFAULT_FIRST_WEEK,
     DEFAULT_GOOGLE_HOURS,
     DEFAULT_RYANAIR_HOURS,
+    MAX_FIRST_WEEK,
     SOURCE_GOOGLE,
     SOURCE_RYANAIR,
     TRIPS_PER_WEEK,
@@ -77,6 +80,8 @@ class SearchConfig:
             ):
                 if not 1 <= int(config.options.get(key, default)) <= 168:
                     raise ValueError(f"{key} out of range")
+            if not 1 <= int(config.options.get(CONF_FIRST_WEEK, DEFAULT_FIRST_WEEK)) <= MAX_FIRST_WEEK:
+                raise ValueError(f"{CONF_FIRST_WEEK} out of range")
         except (KeyError, TypeError, ValueError, ZoneInfoNotFoundError) as err:
             raise InvalidConfig(f"invalid search: {err!r}") from err
         return config

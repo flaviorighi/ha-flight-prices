@@ -13,6 +13,7 @@ from .const import (
     CONF_DESTINATIONS,
     CONF_DIRECT_ONLY,
     CONF_EXCLUDE_COUNTRIES,
+    CONF_FIRST_WEEK,
     CONF_GOOGLE_DESTINATIONS,
     CONF_GOOGLE_ORIGINS,
     CONF_ORIGINS,
@@ -25,6 +26,7 @@ from .const import (
     CONF_SOURCES,
     CONF_WEEKS,
     DEFAULT_DIRECT_ONLY,
+    DEFAULT_FIRST_WEEK,
     DEFAULT_OUTBOUND_DAY,
     DEFAULT_OUTBOUND_FROM,
     DEFAULT_OUTBOUND_TO,
@@ -210,6 +212,7 @@ class SearchParams:
     exclude_countries: tuple[str, ...] = ()
     google_origins: tuple[str, ...] = ()
     google_destinations: tuple[str, ...] = ()
+    first_week: int = DEFAULT_FIRST_WEEK
 
     @classmethod
     def from_options(cls, options: Mapping[str, Any]) -> SearchParams:
@@ -232,6 +235,7 @@ class SearchParams:
             exclude_countries=tuple(options.get(CONF_EXCLUDE_COUNTRIES, ())),
             google_origins=tuple(options.get(CONF_GOOGLE_ORIGINS, ())),
             google_destinations=tuple(options.get(CONF_GOOGLE_DESTINATIONS, ())),
+            first_week=int(options.get(CONF_FIRST_WEEK, DEFAULT_FIRST_WEEK)),
         )
 
     @property
@@ -270,14 +274,17 @@ class SearchParams:
                 self.return_hours.end,
             ],
         }
+        # Only when set: the searches saved before the option keep their fingerprint, and their results.
+        if self.first_week != DEFAULT_FIRST_WEEK:
+            what["first_week"] = self.first_week
         # Ryanair only flies direct.
         if source != SOURCE_RYANAIR:
             what["direct_only"] = self.direct_only
         return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()[:16]
 
     def upcoming_weeks(self, today: date) -> list[Week]:
-        """The next weeks, starting with the one whose outbound day is today or after."""
-        first = today + timedelta(days=(self.outbound_day - today.weekday()) % 7)
+        """The weeks searched, numbered from 1: the coming one is the week whose outbound day is today or after."""
+        first = today + timedelta(days=(self.outbound_day - today.weekday()) % 7, weeks=self.first_week - 1)
         stay = (self.return_day - self.outbound_day) % 7 or 7
         return [
             Week(number, first + timedelta(weeks=number - 1), first + timedelta(weeks=number - 1, days=stay))
