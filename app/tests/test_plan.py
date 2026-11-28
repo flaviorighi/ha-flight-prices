@@ -5,9 +5,8 @@ from __future__ import annotations
 from datetime import date
 
 from flight_prices_engine.models import SearchParams
+from flight_prices_engine.plan import GoogleRequest, RyanairRequest, google_plan, ryanair_plan
 from flight_prices_engine.requests import count_requests
-from flight_prices_engine.sources.google import GoogleRequest, plan as google_plan
-from flight_prices_engine.sources.ryanair import RyanairRequest, plan as ryanair_plan
 
 from .conftest import OPTIONS
 

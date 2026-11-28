@@ -22,8 +22,7 @@ from .const import (
     SOURCE_RYANAIR,
 )
 from .models import SearchParams
-from .sources.google import plan as google_plan
-from .sources.ryanair import plan as ryanair_plan
+from .plan import google_plan, ryanair_plan
 
 
 @dataclass(frozen=True)

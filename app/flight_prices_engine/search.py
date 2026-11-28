@@ -26,9 +26,10 @@ from .const import (
     TRIPS_PER_WEEK,
 )
 from .models import FlightData, SearchParams, SourceState, Trip, Week, WeekResult, cheapest_per_route
+from .plan import google_plan, ryanair_plan
 from .sources import SourceBlocked, SourceError
-from .sources.google import GoogleSource, city_from_airport, plan as google_plan
-from .sources.ryanair import RyanairSource, plan as ryanair_plan
+from .sources.google import GoogleSource, city_from_airport
+from .sources.ryanair import RyanairSource
 from .store import Store
 
 _LOGGER = logging.getLogger(__name__)
