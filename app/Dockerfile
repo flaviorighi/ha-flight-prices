@@ -1,5 +1,5 @@
 # The same image runs as a Home Assistant app and with plain Docker or Podman.
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
