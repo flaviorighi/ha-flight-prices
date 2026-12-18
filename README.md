@@ -1,7 +1,6 @@
 # Flight Prices for Home Assistant
 
 [![Downloads](https://img.shields.io/github/downloads/flaviorighi/ha-flight-prices/total?label=downloads)](https://github.com/flaviorighi/ha-flight-prices/releases)
-[![Installations](https://img.shields.io/badge/dynamic/json?label=installations&query=%24.flight_prices.total&url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json)](https://analytics.home-assistant.io/)
 
 Cheapest return flights for the coming weeks that fit around your working week, as Home Assistant sensors.
 
