@@ -31,10 +31,12 @@ CONF_DIRECT_ONLY: Final = "direct_only"
 CONF_EXCLUDE_COUNTRIES: Final = "exclude_countries"
 CONF_RYANAIR_INTERVAL: Final = "ryanair_interval"
 CONF_GOOGLE_INTERVAL: Final = "google_interval"
+CONF_EASYJET_INTERVAL: Final = "easyjet_interval"
 
 SOURCE_RYANAIR: Final = "ryanair"
 SOURCE_GOOGLE: Final = "google"
-SOURCES: Final = (SOURCE_RYANAIR, SOURCE_GOOGLE)
+SOURCE_EASYJET: Final = "easyjet"
+SOURCES: Final = (SOURCE_RYANAIR, SOURCE_EASYJET, SOURCE_GOOGLE)
 
 DEFAULT_WEEKS: Final = 8
 MAX_WEEKS: Final = 12
@@ -51,6 +53,9 @@ DEFAULT_RETURN_TO: Final = 24
 DEFAULT_DIRECT_ONLY: Final = True
 DEFAULT_RYANAIR_HOURS: Final = 3
 DEFAULT_GOOGLE_HOURS: Final = 24
+# A round asks for every route of the departure airports: a few hundred requests from a large airport.
+DEFAULT_EASYJET_HOURS: Final = 12
+EASYJET_MIN_HOURS: Final = 6
 # Google Flights has no published limit: the app refuses more than its limit a day, and an
 # interval under this one. The field of the interval does not go lower.
 GOOGLE_MIN_HOURS: Final = 12

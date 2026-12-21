@@ -1,7 +1,7 @@
 name: Flight Prices
 version: "1.0.0b0"
 slug: flight_prices
-description: Searches the cheapest weekend flights on Ryanair and Google Flights, outside Home Assistant
+description: Searches the cheapest weekend flights on Ryanair, easyJet and Google Flights, outside Home Assistant
 url: https://github.com/flaviorighi/ha-flight-prices
 arch:
   - amd64

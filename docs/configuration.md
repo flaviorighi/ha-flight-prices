@@ -40,23 +40,25 @@ Prices are for **one adult**, return, in the currency of Home Assistant.
 
 **Destinations**: what to search for.
 
-- **Empty** means **anywhere**: every destination Ryanair flies to from your airports, in the hours you choose. This is the most useful setting for "where can I go this weekend?". Only Ryanair can do it.
-- **A list** limits the search to those airports or cities. Ryanair then searches only them too, and each one gets its own sensor with its lowest price over the weeks.
+- **Empty** means **anywhere**: every destination Ryanair and easyJet fly to from your airports, in the hours you choose. This is the most useful setting for "where can I go this weekend?". Google Flights cannot do it.
+- **A list** limits the search to those airports or cities. Ryanair and easyJet then search only them too, and each one gets its own sensor with its lowest price over the weeks.
 
 **Leave out countries**: countries you are not interested in, usually your own (`DE` from Berlin, so no Munich or Hamburg). They are taken out of what was found, not of the searches, so changing this list shows the new result at once without searching again.
 
 ## Sources
 
-**Ryanair** reads the fare finder of ryanair.com: one request per departure airport and week returns the cheapest return fare to every destination. It is fast and light, and the only source that can search anywhere, but it covers Ryanair group flights only.
+**Ryanair** reads the fare finder of ryanair.com: one request per departure airport and week returns the cheapest return fare to every destination. It is fast and light, and it can search anywhere, but it covers Ryanair group flights only.
+
+**easyJet** reads the low fare finder of easyjet.com. One request lists every route easyJet flies; then, for each route from your departure airports that is flown in the weeks searched, one request gives the cheapest flight of every day of the season, and one more the flights of a single day when the cheapest of that day leaves outside your hours. The return is asked only when a week found an outbound flight. It can search anywhere too, on easyJet flights only. A round from a large airport makes a few hundred requests, 1.5 seconds apart, so it runs every 12 hours by default. City and country names come from a page of easyjet.com, in English; when Ryanair or Google found the same destination, their names and codes are used, so a city found by two sources is one destination.
 
 **Google Flights** covers every airline, but it has to be searched route by route, one way at a time, and the requests are spaced 20 to 30 seconds apart. So it needs a list of destinations, and a long list takes a long time (see [How many requests](#how-many-requests)).
 
 The two lists for Google let you combine them well:
 
-- **Google Flights destinations**: searched only on Google Flights. With destinations empty above, **Ryanair keeps searching anywhere** while Google checks a short list of places that Ryanair does not fly to, or flies to from another airport. Empty: Google uses the destinations above.
+- **Google Flights destinations**: searched only on Google Flights. With destinations empty above, **Ryanair and easyJet keep searching anywhere** while Google checks a short list of places that Ryanair does not fly to, or flies to from another airport. Empty: Google uses the destinations above.
 - **Google Flights departure airports**: the departure airports Google searches from, for example only the big airport when the small one is all Ryanair. Empty: all of them.
 
-Google needs some destinations: in its own list or in the one above. With both sources, each week keeps the cheapest trip per destination and airport, whichever source found it.
+Google needs some destinations: in its own list or in the one above. With more sources, each week keeps the cheapest trip per destination and airport, whichever source found it.
 
 > [!CAUTION]
 > **Google Flights can block your home's internet connection.** It is read without an API, and an address that makes too many automatic searches gets a captcha from Google, for every device at home: on Google Flights and possibly on other Google pages, until Google lifts it. Google publishes no limit, so the integration sets its own, well on the safe side:
@@ -92,7 +94,7 @@ The requests of a setting are counted in [How many requests](#how-many-requests)
 
 **Departure from / until**: the window in which the flight **leaves**, in hours from 0 to 24, where 24 is midnight. "From 19 until 24" on Friday means take-off between 19:00 and 23:59; the landing can be after midnight. The end must come after the start. Narrow windows find fewer trips: if a week stays empty, widen them first.
 
-**Direct flights only**: for Google Flights, which can also find flights with stops. Ryanair always flies direct.
+**Direct flights only**: for Google Flights, which can also find flights with stops. Ryanair and easyJet always fly direct.
 
 ## Before saving: the requests
 
@@ -104,13 +106,14 @@ There is nothing to count by hand. With Google Flights among the sources, **Subm
 - **200 to 300**: the numbers and a warning that the search is close to the limit. It can be saved; make it smaller unless you need all of it.
 - **Over 300**: the form refuses it and says how many it would make (see [Sources](#sources)).
 
-With Ryanair only there is no summary: one request per airport and week is nothing to worry about.
+Without Google Flights there is no summary: Ryanair and easyJet have no limit to watch.
 
 ## After saving
 
 - **Ryanair** searches at once, in a few seconds: the week sensors have values right away.
+- **easyJet** searches right after, in some minutes from a large airport (about ten from Milan Malpensa).
 - **Google Flights** searches in the background, one week after the other. Its trips appear week by week; the whole round takes some minutes per destination. The diagnostic sensor *Google Flights search* has `running: true` meanwhile.
-- After that, Ryanair searches every 3 hours and Google every 24 hours. Results are saved: a restart of Home Assistant shows them at once and does not search again.
+- After that, Ryanair searches every 3 hours, easyJet every 12 and Google every 24. Results are saved: a restart of Home Assistant shows them at once and does not search again.
 
 Each week sensor has the cheapest price as its state and up to 30 trips in its attributes (cheapest first, one per destination and departure airport), with times, flight numbers, airline, country and booking link. The diagnostic sensors show when each source last succeeded and the error of the last attempt.
 
@@ -127,6 +130,7 @@ The form is the same as for a new search, with the same summary before saving, a
 ![The intervals, at the bottom of Configure](images/options-intervals.png)
 
 - **Ryanair search every**: 1 to 24 hours, 3 by default.
+- **easyJet search every**: 6 to 168 hours, 12 by default.
 - **Google Flights search every**: 12 to 168 hours, **24 by default and recommended**. Going below a day is rarely worth it, since prices of flights weeks ahead move slowly, and it doubles the requests: a search of 160 requests a round is fine once a day and refused every 12 hours (320 a day, over the limit of 300). Raise it, rather than cutting destinations, if you want a longer list.
 
 After saving, the search reloads. A source searches again **only if what it searches changed**: airports, destinations, days, hours, direct flights, when it starts, or more weeks than its last search covered. Otherwise the saved trips stay: fewer weeks, other countries left out, other intervals and a change for Google only (Ryanair keeps its trips) need no new search.
@@ -136,6 +140,7 @@ After saving, the search reloads. A source searches again **only if what it sear
 | Source | Requests per round | Time |
 |---|---|---|
 | Ryanair | departure airports × weeks | about a second each |
+| easyJet | 1 + per route flown from the departure airports: 2, plus 1 for each week whose cheapest flight of the day leaves outside the hours | 1.5 seconds each |
 | Google Flights | weeks × Google destinations × Google departure airports × 2 | 20 to 30 seconds each |
 
 The [summary before saving](#before-saving-the-requests) does this count for you; the table is for planning. Google searches the return only when the outbound found something, so real rounds are often shorter; the limit counts the most a round can make. **Google requests a day** are the requests of a round × 24 / the interval in hours: ✅ saved, ⚠️ saved with a warning (200 to 300), ❌ refused (over 300). Some examples with 8 weeks:
@@ -190,6 +195,6 @@ The filter by departure airport at the top is remembered on each device. A tap o
 
 **A destination appears in some weeks only.** With "Each destination only once on the page" the card shows it in one week; tap the week's title to see the whole list.
 
-**The prices on the booking page are different.** Prices change all the time, and the integration's are as old as the last search (up to 3 hours for Ryanair, a day for Google). A Google trip with two airlines is two separate tickets: open both links. For a trip with one airline, Google may show a lower return fare than the two one-way prices added up.
+**The prices on the booking page are different.** Prices change all the time, and the integration's are as old as the last search (up to 3 hours for Ryanair, 12 for easyJet, a day for Google). A Google trip with two airlines is two separate tickets: open both links. For a trip with one airline, Google may show a lower return fare than the two one-way prices added up.
 
 **The card says "Configuration error".** Reload the page; if it stays, check that the integration is loaded in **Settings → Devices & services**.

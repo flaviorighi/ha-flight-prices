@@ -236,7 +236,7 @@ const STRINGS = {
   },
 };
 
-const SOURCES = { ryanair: "Ryanair", google: "Google Flights" };
+const SOURCES = { ryanair: "Ryanair", easyjet: "easyJet", google: "Google Flights" };
 
 function language(hass) {
   const lang = (hass?.locale?.language || hass?.language || "en").toLowerCase();
@@ -701,7 +701,8 @@ class FlightPricesCard extends HTMLElement {
     )} · ${weekday(hass, day(back.departure))} ${clock(back.departure)} → ${clock(back.arrival)}`;
     const parts = [trip.airline];
     if (trip.country) parts.push(trip.country);
-    if (trip.source && SOURCES[trip.source] && trip.source !== "ryanair") parts.push(SOURCES[trip.source]);
+    // Ryanair and easyJet are already the airline.
+    if (trip.source === "google") parts.push(SOURCES.google);
     if (best && best.date !== date) {
       parts.push(t(hass, "cheaper_on", { date: shortDate(hass, day(best.date)), price: price(hass, best.price, currency) }));
     }

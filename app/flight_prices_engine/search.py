@@ -17,20 +17,24 @@ import aiohttp
 
 from . import const
 from .const import (
+    CONF_EASYJET_INTERVAL,
     CONF_GOOGLE_INTERVAL,
     CONF_RYANAIR_INTERVAL,
     CONF_START_IN_WEEKS,
+    DEFAULT_EASYJET_HOURS,
     DEFAULT_GOOGLE_HOURS,
     DEFAULT_RYANAIR_HOURS,
     DEFAULT_START_IN_WEEKS,
     MAX_START_IN_WEEKS,
+    SOURCE_EASYJET,
     SOURCE_GOOGLE,
     SOURCE_RYANAIR,
     TRIPS_PER_WEEK,
 )
 from .models import FlightData, SearchParams, SourceState, Trip, Week, WeekResult, cheapest_per_route
-from .plan import google_plan, ryanair_plan
+from .plan import EasyjetRequest, easyjet_plan, google_plan, ryanair_plan
 from .sources import SourceBlocked, SourceError
+from .sources.easyjet import Airport, EasyjetSource, Fare, cheapest_within
 from .sources.google import GoogleSource, city_from_airport
 from .sources.ryanair import RyanairSource
 from .store import Store
@@ -41,6 +45,10 @@ _LOGGER = logging.getLogger(__name__)
 RYANAIR_RETRY = timedelta(minutes=30)
 # Google errors that are not a block, in a row, before the round stops.
 GOOGLE_MAX_ERRORS = 5
+# The same for easyJet: a route that fails is kept from the previous round, many in a row stop it.
+EASYJET_MAX_ERRORS = 5
+# easyJet's list of airports names its trips; airports change seldom.
+EASYJET_AIRPORTS_AGE = timedelta(days=7)
 
 
 def utcnow() -> datetime:
@@ -76,6 +84,7 @@ class SearchConfig:
             ZoneInfo(config.time_zone)
             for key, default in (
                 (CONF_RYANAIR_INTERVAL, DEFAULT_RYANAIR_HOURS),
+                (CONF_EASYJET_INTERVAL, DEFAULT_EASYJET_HOURS),
                 (CONF_GOOGLE_INTERVAL, DEFAULT_GOOGLE_HOURS),
             ):
                 if not 1 <= int(config.options.get(key, default)) <= 168:
@@ -119,6 +128,9 @@ class Search:
         self.ryanair = (
             RyanairSource(session, config.currency, config.language) if SOURCE_RYANAIR in self.params.sources else None
         )
+        self.easyjet = (
+            EasyjetSource(session, config.currency, config.language) if SOURCE_EASYJET in self.params.sources else None
+        )
         self.google = (
             GoogleSource(config.currency, config.language)
             if SOURCE_GOOGLE in self.params.sources and self.params.destinations_for(SOURCE_GOOGLE)
@@ -127,11 +139,15 @@ class Search:
         options = config.options
         self.intervals = {
             SOURCE_RYANAIR: timedelta(hours=int(options.get(CONF_RYANAIR_INTERVAL, DEFAULT_RYANAIR_HOURS))),
+            SOURCE_EASYJET: timedelta(hours=int(options.get(CONF_EASYJET_INTERVAL, DEFAULT_EASYJET_HOURS))),
             SOURCE_GOOGLE: timedelta(hours=int(options.get(CONF_GOOGLE_INTERVAL, DEFAULT_GOOGLE_HOURS))),
         }
         self.states: dict[str, SourceState] = {}
         # City, country and country code of a destination, learned from Ryanair, for the trips found on Google.
         self.names: dict[str, list[str | None]] = {}
+        # City and country of easyJet's airports, in English: the names of the other sources come first.
+        self.easyjet_airports: dict[str, Airport] = {}
+        self._easyjet_airports_read: datetime | None = None
         self.google_running = False
         self._google_task: asyncio.Task[None] | None = None
         self._loop_task: asyncio.Task[None] | None = None
@@ -140,7 +156,8 @@ class Search:
 
     @property
     def active_sources(self) -> list[str]:
-        return [name for name, source in ((SOURCE_RYANAIR, self.ryanair), (SOURCE_GOOGLE, self.google)) if source]
+        sources = ((SOURCE_RYANAIR, self.ryanair), (SOURCE_EASYJET, self.easyjet), (SOURCE_GOOGLE, self.google))
+        return [name for name, source in sources if source]
 
     def _today(self) -> date:
         return self._clock().astimezone(self._tz).date()
@@ -204,6 +221,8 @@ class Search:
         weeks = self._weeks()
         if self.ryanair and self._due(SOURCE_RYANAIR, now):
             await self._search_ryanair(weeks, now)
+        if self.easyjet and self._due(SOURCE_EASYJET, now):
+            await self._search_easyjet(weeks, now)
         if self.google and not self.google_running and self._due(SOURCE_GOOGLE, now):
             self.google_running = True
             self.updated = self._clock()
@@ -269,6 +288,110 @@ class Search:
             _LOGGER.warning("Ryanair search %s: %s", "incomplete" if searched else "failed", error)
         self.updated = self._clock()
         await self._save()
+
+    async def _search_easyjet(self, weeks: list[Week], now: datetime) -> None:
+        assert self.easyjet is not None
+        easyjet = self.easyjet
+        state = self.states[SOURCE_EASYJET]
+        state.last_attempt = now
+        state.weeks = len(weeks)
+        requests = errors = 0
+        error: str | None = None
+        found: list[Trip] = []
+        searched: set[tuple[str, str]] = set()
+
+        async def ask(call: Any, *args: Any) -> Any:
+            nonlocal requests
+            if requests:
+                await asyncio.sleep(const.EASYJET_DELAY)
+            requests += 1
+            return await call(*args)
+
+        try:
+            routes = await ask(easyjet.routes)
+            if self._easyjet_airports_read is None or now - self._easyjet_airports_read >= EASYJET_AIRPORTS_AGE:
+                # Names only: without them the trips are named after the other sources, or the airport.
+                self.easyjet_airports = await ask(easyjet.airports) or self.easyjet_airports
+                self._easyjet_airports_read = now
+            for request in easyjet_plan(self.params, routes, weeks):
+                try:
+                    found.extend(await self._easyjet_route(request, weeks, ask))
+                except SourceBlocked:
+                    raise
+                except SourceError as err:
+                    errors += 1
+                    error = str(err)
+                    if errors >= EASYJET_MAX_ERRORS:
+                        raise SourceBlocked(f"{errors} errors in a row, the last: {err}") from err
+                    continue
+                errors = 0
+                searched.add((request.origin, request.airport))
+        except SourceBlocked as err:
+            error = str(err)
+        except SourceError as err:
+            # The list of routes did not come: nothing was searched.
+            error = str(err)
+        if searched:
+            if error:
+                # Routes that failed keep what the previous round found for them.
+                found += [trip for trip in state.trips if (trip.origin, trip.outbound.destination) not in searched]
+            state.trips = found
+            state.last_success = now
+        state.error = error
+        if error:
+            _LOGGER.warning(
+                "easyJet search %s after %s requests: %s", "incomplete" if searched else "failed", requests, error
+            )
+        else:
+            _LOGGER.info("easyJet search finished: %s requests", requests)
+        self.updated = self._clock()
+        await self._save()
+
+    async def _easyjet_route(self, request: EasyjetRequest, weeks: list[Week], ask: Any) -> list[Trip]:
+        """The trips of one route: the cheapest flight within the hours, out and back, for each week."""
+        assert self.easyjet is not None
+        easyjet, params = self.easyjet, self.params
+        origin, airport = request.origin, request.airport
+
+        async def within(daily: dict[date, Fare], day: date, leaving: str, going: str, inbound: bool) -> Fare | None:
+            hours = params.return_hours if inbound else params.outbound_hours
+            cheapest = daily.get(day)
+            if cheapest is None:
+                # Not flown that day.
+                return None
+            if hours.contains(cheapest.leg.departure):
+                return cheapest
+            return cheapest_within(await ask(easyjet.day_fares, leaving, going, day), hours, inbound=inbound)
+
+        out_daily = await ask(easyjet.daily_fares, origin, airport)
+        outbound = {}
+        for week in weeks:
+            if fare := await within(out_daily, week.outbound, origin, airport, False):
+                outbound[week] = fare
+        if not outbound:
+            return []
+        back_daily = await ask(easyjet.daily_fares, airport, origin)
+        trips = []
+        for week, out in outbound.items():
+            if back := await within(back_daily, week.inbound, airport, origin, True):
+                trips.append(self._easyjet_trip(request, out, back))
+        return trips
+
+    def _easyjet_trip(self, request: EasyjetRequest, out: Fare, back: Fare) -> Trip:
+        assert self.easyjet is not None
+        place = self.easyjet_airports.get(request.airport)
+        return Trip(
+            source=SOURCE_EASYJET,
+            destination=request.destination,
+            city=place.city if place else None,
+            country=place.country if place else None,
+            price=round(out.outbound_price + back.return_price, 2),
+            currency=self.config.currency,
+            outbound=out.leg,
+            inbound=back.leg,
+            link=self.easyjet.link(out.leg, back.leg),
+            country_code=out.country_code or (place.country_code if place else None),
+        )
 
     async def _search_google(self, weeks: list[Week]) -> None:
         assert self.google is not None
@@ -373,6 +496,14 @@ class Search:
         """The trips of each week, cheapest first."""
         # Countries are left out here, not in the searches: changing them needs no new search.
         excluded = {code.upper() for code in self.params.exclude_countries}
+        # The code another source groups an airport by, such as Ryanair's BAR for Barcelona: easyJet's trips
+        # take it, so a destination found by two sources is one.
+        codes = {
+            trip.outbound.destination: trip.destination
+            for name, state in self.states.items()
+            if name != SOURCE_EASYJET
+            for trip in state.trips
+        }
         results = []
         for week in self._weeks():
             trips = [
@@ -381,7 +512,7 @@ class Search:
                 for trip in state.trips
                 if trip.outbound_date == week.outbound
                 and trip.inbound.departure.date() == week.inbound
-                and (named := self._named(trip)).country_code not in excluded
+                and (named := self._named(trip, codes)).country_code not in excluded
             ]
             best = cheapest_per_route(trips)
             found = len({trip.destination for trip in best})
@@ -418,7 +549,20 @@ class Search:
             },
         }
 
-    def _named(self, trip: Trip) -> Trip:
+    def _named(self, trip: Trip, codes: Mapping[str, str]) -> Trip:
+        if trip.source == SOURCE_EASYJET:
+            # Only anywhere: with a list every source groups by its codes.
+            if not self.params.destinations_for(SOURCE_EASYJET):
+                trip = replace(trip, destination=codes.get(trip.outbound.destination, trip.destination))
+            if trip.destination in self.names:
+                # In the language of the home, where easyJet's names are in English.
+                city, country, code = [*self.names[trip.destination], None, None, None][:3]
+                return replace(
+                    trip,
+                    city=city or trip.city,
+                    country=country or trip.country,
+                    country_code=trip.country_code or code,
+                )
         if (trip.city and trip.country_code) or trip.destination not in self.names:
             return trip
         city, country, code = [*self.names[trip.destination], None, None, None][:3]

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flight-prices-engine"
-description = "The search engine of Flight Prices for Home Assistant: weekend flights from Ryanair and Google Flights"
+description = "The search engine of Flight Prices for Home Assistant: weekend flights from Ryanair, easyJet and Google Flights"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"

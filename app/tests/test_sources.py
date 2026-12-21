@@ -1,4 +1,4 @@
-"""Tests for Ryanair and Google Flights."""
+"""Tests for Ryanair, easyJet and Google Flights."""
 
 from __future__ import annotations
 
@@ -14,10 +14,11 @@ from yarl import URL
 
 from flight_prices_engine.models import Hours
 from flight_prices_engine.sources import SourceBlocked, SourceError
+from flight_prices_engine.sources.easyjet import Airport, EasyjetSource, cheapest_within, parse_airports
 from flight_prices_engine.sources.google import GoogleSource, Place, city_from_airport, parse_page
 from flight_prices_engine.sources.ryanair import RyanairSource
 
-from .conftest import Ryanair, ryanair_payload
+from .conftest import EASYJET_AIRPORTS_PAGE, Easyjet, Ryanair, ej_fare, ryanair_payload
 
 OUT, BACK = date(2026, 11, 6), date(2026, 11, 8)
 EVENING, AFTERNOON = Hours(19, 24), Hours(14, 24)
@@ -281,3 +282,42 @@ def test_google_link() -> None:
     assert kwargs["trip"] == "round-trip"
     assert kwargs["max_stops"] == 0
     assert [(f.earliest_departure_hour, f.latest_departure_hour) for f in kwargs["flights"]] == [(19, None), (14, None)]
+
+
+def test_easyjet_airports_page() -> None:
+    airports = parse_airports(EASYJET_AIRPORTS_PAGE)
+    assert airports["LGW"] == Airport("London", "United Kingdom", "GB")
+    # Without a city, the airport's name.
+    assert airports["TIA"].city == "Tirana"
+    assert parse_airports("<html></html>") == {}
+    assert parse_airports('<script type="application/json" id="__JSS_STATE__">{"x": 1}</script>') == {}
+
+
+async def test_easyjet_fares(session: aiohttp.ClientSession, easyjet: Easyjet) -> None:
+    sold_out = ej_fare("MXP", "BIO", "2026-11-06T09:00", 0, "3009")
+    cheaper_back = {**ej_fare("MXP", "BIO", "2026-11-06T21:00", 50, "3005"), "returnPrice": 40}
+    easyjet.route("MXP", "BIO", ej_fare("MXP", "BIO", "2026-11-06T20:00", 45, "3003"), cheaper_back, sold_out)
+    source = EasyjetSource(session, "EUR", "it-IT")
+    fares = await source.day_fares("MXP", "BIO", OUT)
+    assert sorted(fare.leg.flight_numbers[0] for fare in fares) == ["U23003", "U23005"]
+    assert fares[0].country_code == "ES"
+    assert dict(easyjet.calls[0].query) == {
+        "departureAirport": "MXP",
+        "arrivalAirport": "BIO",
+        "currency": "EUR",
+        "departureDateFrom": "2026-11-06",
+        "departureDateTo": "2026-11-06",
+    }
+    # As an outbound the 45 € flight is the cheapest, as a return the one at 40 €.
+    assert cheapest_within(fares, EVENING).leg.flight_numbers == ("U23003",)
+    assert cheapest_within(fares, EVENING, inbound=True).leg.flight_numbers == ("U23005",)
+    assert cheapest_within(fares, Hours(6, 12)) is None
+
+
+@pytest.mark.parametrize(("status", "error"), [(403, SourceBlocked), (429, SourceBlocked), (500, SourceError)])
+async def test_easyjet_errors(
+    session: aiohttp.ClientSession, easyjet: Easyjet, status: int, error: type[Exception]
+) -> None:
+    easyjet.status = status
+    with pytest.raises(error):
+        await EasyjetSource(session, "EUR", "it").routes()

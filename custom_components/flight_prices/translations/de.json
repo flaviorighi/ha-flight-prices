@@ -25,21 +25,21 @@
         "data_description": {
           "name": "Zum Beispiel Wochenende ab Berlin.",
           "origins": "IATA-Codes, zum Beispiel BER und HAM. Jede Reise kehrt zu dem Flughafen zurück, von dem sie gestartet ist.",
-          "destinations": "IATA-Codes von Flughäfen oder Städten (LON steht für alle Londoner Flughäfen). Leer lassen, um überall zu suchen: nur mit Ryanair.",
+          "destinations": "IATA-Codes von Flughäfen oder Städten (LON steht für alle Londoner Flughäfen). Leer lassen, um überall zu suchen: nur mit Ryanair und easyJet.",
           "exclude_countries": "Zweistellige ISO-Codes, etwa DE, um Flüge innerhalb Deutschlands auszuschließen.",
-          "sources": "Ryanair findet mit wenigen Anfragen den günstigsten Tarif zu jedem Ziel. Google Flights deckt alle Fluggesellschaften ab, aber nur für eine Liste von Zielen und mit vielen Anfragen, verteilt auf etwa eine Stunde. Google Flights wird ohne API gelesen: Bei zu vielen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha, daher ist es auf {limit} Anfragen pro Tag begrenzt.",
+          "sources": "Ryanair findet mit wenigen Anfragen den günstigsten Tarif zu jedem Ziel. easyJet durchsucht alle Strecken der Abflughäfen, von einem großen Flughafen mit einigen hundert Anfragen. Google Flights deckt alle Fluggesellschaften ab, aber nur für eine Liste von Zielen und mit vielen Anfragen, verteilt auf etwa eine Stunde. Google Flights wird ohne API gelesen: Bei zu vielen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha, daher ist es auf {limit} Anfragen pro Tag begrenzt.",
           "google_origins": "Nur diese Abflughäfen werden auf Google Flights gesucht, zum Beispiel der, den Ryanair nicht abdeckt. Leer: alle.",
-          "google_destinations": "Nur auf Google Flights gesucht, damit Ryanair weiter überall suchen kann. Leer: die Ziele oben. Halte die Liste kurz: Jedes Ziel kostet bis zu 2 Anfragen pro Woche und Flughafen, und Google Flights ist auf {limit} Anfragen pro Tag begrenzt.",
+          "google_destinations": "Nur auf Google Flights gesucht, damit Ryanair und easyJet weiter überall suchen können. Leer: die Ziele oben. Halte die Liste kurz: Jedes Ziel kostet bis zu 2 Anfragen pro Woche und Flughafen, und Google Flights ist auf {limit} Anfragen pro Tag begrenzt.",
           "start_in_weeks": "In wie vielen Wochen die Suche beginnt: 0 ist die kommende Woche, 4 etwa in einem Monat. Die Wochen davor kosten keine Anfragen.",
           "weeks": "Wie viele Wochen gesucht werden, ab der ersten.",
           "outbound_to": "24 ist Mitternacht.",
           "return_to": "24 ist Mitternacht.",
-          "direct_only": "Nur für Google Flights: Ryanair fliegt immer direkt."
+          "direct_only": "Nur für Google Flights: Ryanair und easyJet fliegen immer direkt."
         }
       },
       "summary": {
         "title": "Anfragen an Google Flights",
-        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche.",
+        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche, easyJet einige pro Strecke der Abflughäfen.",
         "menu_options": {
           "save": "Speichern",
           "change": "Suche ändern"
@@ -47,7 +47,7 @@
       },
       "summary_high": {
         "title": "Anfragen an Google Flights",
-        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche.\n\n⚠️ **Nahe an der Grenze.** Bei zu vielen automatischen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha. Wenn du nicht alle brauchst, verwende weniger Google-Ziele, Abflughäfen oder Wochen oder ein längeres Intervall.",
+        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche, easyJet einige pro Strecke der Abflughäfen.\n\n⚠️ **Nahe an der Grenze.** Bei zu vielen automatischen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha. Wenn du nicht alle brauchst, verwende weniger Google-Ziele, Abflughäfen oder Wochen oder ein längeres Intervall.",
         "menu_options": {
           "save": "Speichern",
           "change": "Suche ändern"
@@ -124,27 +124,29 @@
           "return_to": "Abflug des Rückflugs bis",
           "direct_only": "Nur Direktflüge",
           "ryanair_interval": "Ryanair-Suche alle",
+          "easyjet_interval": "easyJet-Suche alle",
           "google_interval": "Google-Flights-Suche alle"
         },
         "data_description": {
           "origins": "IATA-Codes, zum Beispiel BER und HAM. Jede Reise kehrt zu dem Flughafen zurück, von dem sie gestartet ist.",
-          "destinations": "IATA-Codes von Flughäfen oder Städten (LON steht für alle Londoner Flughäfen). Leer lassen, um überall zu suchen: nur mit Ryanair.",
+          "destinations": "IATA-Codes von Flughäfen oder Städten (LON steht für alle Londoner Flughäfen). Leer lassen, um überall zu suchen: nur mit Ryanair und easyJet.",
           "exclude_countries": "Zweistellige ISO-Codes, etwa DE, um Flüge innerhalb Deutschlands auszuschließen.",
-          "sources": "Ryanair findet mit wenigen Anfragen den günstigsten Tarif zu jedem Ziel. Google Flights deckt alle Fluggesellschaften ab, aber nur für eine Liste von Zielen und mit vielen Anfragen, verteilt auf etwa eine Stunde. Google Flights wird ohne API gelesen: Bei zu vielen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha, daher ist es auf {limit} Anfragen pro Tag begrenzt.",
+          "sources": "Ryanair findet mit wenigen Anfragen den günstigsten Tarif zu jedem Ziel. easyJet durchsucht alle Strecken der Abflughäfen, von einem großen Flughafen mit einigen hundert Anfragen. Google Flights deckt alle Fluggesellschaften ab, aber nur für eine Liste von Zielen und mit vielen Anfragen, verteilt auf etwa eine Stunde. Google Flights wird ohne API gelesen: Bei zu vielen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha, daher ist es auf {limit} Anfragen pro Tag begrenzt.",
           "google_origins": "Nur diese Abflughäfen werden auf Google Flights gesucht, zum Beispiel der, den Ryanair nicht abdeckt. Leer: alle.",
-          "google_destinations": "Nur auf Google Flights gesucht, damit Ryanair weiter überall suchen kann. Leer: die Ziele oben. Halte die Liste kurz: Jedes Ziel kostet bis zu 2 Anfragen pro Woche und Flughafen, und Google Flights ist auf {limit} Anfragen pro Tag begrenzt.",
+          "google_destinations": "Nur auf Google Flights gesucht, damit Ryanair und easyJet weiter überall suchen können. Leer: die Ziele oben. Halte die Liste kurz: Jedes Ziel kostet bis zu 2 Anfragen pro Woche und Flughafen, und Google Flights ist auf {limit} Anfragen pro Tag begrenzt.",
           "start_in_weeks": "In wie vielen Wochen die Suche beginnt: 0 ist die kommende Woche, 4 etwa in einem Monat. Die Wochen davor kosten keine Anfragen.",
           "weeks": "Wie viele Wochen gesucht werden, ab der ersten.",
           "outbound_to": "24 ist Mitternacht.",
           "return_to": "24 ist Mitternacht.",
-          "direct_only": "Nur für Google Flights: Ryanair fliegt immer direkt.",
+          "direct_only": "Nur für Google Flights: Ryanair und easyJet fliegen immer direkt.",
           "ryanair_interval": "Stunden zwischen zwei Suchen.",
+          "easyjet_interval": "Stunden zwischen zwei Suchen: Eine Runde von einem großen Flughafen stellt einige hundert Anfragen.",
           "google_interval": "Stunden zwischen zwei Suchen, mindestens 12; empfohlen sind 24. Eine Suche liest jede Woche, jedes Ziel und jeden Flughafen, Hin- und Rückflug. Häufigeres Suchen bringt wenig, weil sich Preise einige Wochen im Voraus langsam ändern, und riskiert eine Sperre durch Google für deinen ganzen Heimanschluss."
         }
       },
       "summary": {
         "title": "Anfragen an Google Flights",
-        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche.",
+        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche, easyJet einige pro Strecke der Abflughäfen.",
         "menu_options": {
           "save": "Speichern",
           "change": "Suche ändern"
@@ -152,7 +154,7 @@
       },
       "summary_high": {
         "title": "Anfragen an Google Flights",
-        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche.\n\n⚠️ **Nahe an der Grenze.** Bei zu vielen automatischen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha. Wenn du nicht alle brauchst, verwende weniger Google-Ziele, Abflughäfen oder Wochen oder ein längeres Intervall.",
+        "description": "Diese Suche stellt pro Durchlauf bis zu **{google_round} Anfragen** an Google Flights, etwa {google_minutes} Minuten, alle {google_hours} Stunden: bis zu **{google_day} pro Tag**, bei einer Grenze von {limit}. Das ist das Maximum: Der Rückflug wird nicht gesucht, wenn der Hinflug nichts gefunden hat.\n\nRyanair stellt, falls gewählt, eine Anfrage pro Flughafen und Woche, easyJet einige pro Strecke der Abflughäfen.\n\n⚠️ **Nahe an der Grenze.** Bei zu vielen automatischen Suchen zeigt Google deinem ganzen Heimanschluss ein Captcha. Wenn du nicht alle brauchst, verwende weniger Google-Ziele, Abflughäfen oder Wochen oder ein längeres Intervall.",
         "menu_options": {
           "save": "Speichern",
           "change": "Suche ändern"
@@ -179,6 +181,7 @@
     "sources": {
       "options": {
         "ryanair": "Ryanair",
+        "easyjet": "easyJet",
         "google": "Google Flights"
       }
     },
@@ -207,6 +210,9 @@
       },
       "ryanair_search": {
         "name": "Ryanair-Suche"
+      },
+      "easyjet_search": {
+        "name": "easyJet-Suche"
       },
       "google_search": {
         "name": "Google-Flights-Suche"

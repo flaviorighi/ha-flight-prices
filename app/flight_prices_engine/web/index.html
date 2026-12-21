@@ -165,7 +165,7 @@ function googleBox(google) {
 }
 
 function sourceBox(name, state) {
-  const label = name === "google" ? t("google") : t("ryanair");
+  const label = name === "google" ? t("google") : name === "easyjet" ? "easyJet" : t("ryanair");
   const status = state.running
     ? `<span class="chip warn">${t("roundRunning")}</span>`
     : state.error ? `<span class="chip bad">!</span>` : state.last_success ? `<span class="chip ok">✓</span>` : "";

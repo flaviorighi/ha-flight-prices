@@ -280,6 +280,22 @@ async def test_options(hass: HomeAssistant) -> None:
     assert entry.options["ryanair_interval"] == 6
 
 
+async def test_options_easyjet(hass: HomeAssistant) -> None:
+    entry = make_entry()
+    entry.add_to_hass(hass)
+    form = {key: value for key, value in FORM.items() if key != "name"}
+    easyjet = {**form, "sources": ["ryanair", "easyjet"], "ryanair_interval": 3, "google_interval": 24}
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    # A round can be a few hundred requests: not more often than every 6 hours.
+    with pytest.raises(InvalidData):
+        await hass.config_entries.options.async_configure(result["flow_id"], {**easyjet, "easyjet_interval": 3})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {**easyjet, "easyjet_interval": 12})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    # Anywhere, without Google: no summary before saving.
+    assert entry.options["sources"] == ["ryanair", "easyjet"]
+    assert entry.options["easyjet_interval"] == 12
+
+
 async def test_options_google_limits(hass: HomeAssistant) -> None:
     entry = make_entry()
     entry.add_to_hass(hass)

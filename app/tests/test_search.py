@@ -19,7 +19,7 @@ from flight_prices_engine.sources import SourceBlocked, SourceError
 from flight_prices_engine.sources.google import GoogleFlight, Place
 from flight_prices_engine.store import Store
 
-from .conftest import Clock, Ryanair, config, ryanair_payload
+from .conftest import Clock, Easyjet, Ryanair, config, ej_fare, ryanair_payload
 
 
 def _week(search: Search, number: int) -> dict[str, Any]:
@@ -371,3 +371,115 @@ async def test_restored_results_survive_a_restart_before_any_search(
     await again.tick()
     assert ryanair.call_count == 4
     assert _week(again, 1)["trips"][0]["price"] == 131.98
+
+
+def _bilbao(easyjet: Easyjet) -> None:
+    """Out on Friday 6 November: the cheapest of the day leaves in the morning; back on Sunday in the hours."""
+    easyjet.route(
+        "MXP",
+        "BIO",
+        ej_fare("MXP", "BIO", "2026-11-06T07:00", 30, "3001"),
+        ej_fare("MXP", "BIO", "2026-11-06T20:00", 45, "3003"),
+        back=(ej_fare("BIO", "MXP", "2026-11-08T18:00", 50, "3004", country="ITA"),),
+    )
+
+
+async def test_easyjet_anywhere(make_search, easyjet: Easyjet) -> None:
+    _bilbao(easyjet)
+    # London is grouped by its city; no flight within the hours on the way out, so no return is asked.
+    easyjet.route("MXP", "LGW", ej_fare("MXP", "LGW", "2026-11-06T06:00", 20, country="GBR"))
+    # Not from the departure airports.
+    easyjet.route("LGW", "CDG", ej_fare("LGW", "CDG", "2026-11-06T20:00", 10, country="FRA"))
+    search = await make_search(sources=["easyjet"])
+
+    assert easyjet.paths() == [
+        "Routes",
+        "cdg",
+        "GetLowestDailyFares",  # MXP to BIO
+        "GetAllFaresByDate",  # the morning flight is the cheapest of the 6th: the evening one is asked
+        "GetLowestDailyFares",  # BIO to MXP: the cheapest of the 8th is within the hours
+        "GetLowestDailyFares",  # MXP to LGW
+        "GetAllFaresByDate",  # nothing within the hours on the 6th
+    ]
+    trips = _week(search, 1)["trips"]
+    assert [(trip["destination"], trip["city"], trip["country_code"], trip["price"]) for trip in trips] == [
+        ("BIO", "Bilbao", "ES", 95.0)
+    ]
+    trip = trips[0]
+    assert trip["source"] == "easyjet"
+    assert trip["airline"] == "easyJet"
+    assert trip["outbound"]["flights"] == "U23003"
+    assert trip["link"].endswith("/deeplink?lang=IT&dep=MXP&dest=BIO&dd=2026-11-06&rd=2026-11-08&apax=1&cpax=0&ipax=0")
+    assert _week(search, 2)["trips"] == []
+    state = search.result()["sources"]["easyjet"]
+    assert (state["error"], state["trips"]) == (None, 1)
+
+
+async def test_easyjet_takes_the_codes_and_names_of_ryanair(make_search, ryanair: Ryanair, easyjet: Easyjet) -> None:
+    ryanair.answer(ryanair_payload())
+    # Ryanair groups Warsaw Modlin as WWA and names it in Italian.
+    easyjet.route(
+        "BGY",
+        "WMI",
+        ej_fare("BGY", "WMI", "2026-11-06T20:00", 40, country="POL"),
+        back=(ej_fare("WMI", "BGY", "2026-11-08T15:00", 40, country="ITA"),),
+    )
+    search = await make_search(sources=["ryanair", "easyjet"])
+    week = _week(search, 1)
+    assert week["destinations_found"] == 3
+    first = week["trips"][0]
+    assert (first["destination"], first["city"], first["country_code"], first["source"], first["price"]) == (
+        "WWA",
+        "Varsavia",
+        "PL",
+        "easyjet",
+        80.0,
+    )
+
+
+async def test_easyjet_list_of_destinations(make_search, easyjet: Easyjet) -> None:
+    _bilbao(easyjet)
+    easyjet.route(
+        "MXP",
+        "LGW",
+        ej_fare("MXP", "LGW", "2026-11-06T21:00", 30, country="GBR"),
+        back=(ej_fare("LGW", "MXP", "2026-11-08T16:00", 35, country="ITA"),),
+    )
+    search = await make_search(sources=["easyjet"], destinations=["LON"])
+    assert easyjet.paths().count("GetLowestDailyFares") == 2
+    trips = _week(search, 1)["trips"]
+    assert [(trip["destination"], trip["city"], trip["price"]) for trip in trips] == [("LON", "London", 65.0)]
+
+
+async def test_easyjet_without_the_airports_page(make_search, easyjet: Easyjet) -> None:
+    _bilbao(easyjet)
+    easyjet.page = "<html>changed</html>"
+    search = await make_search(sources=["easyjet"])
+    trip = _week(search, 1)["trips"][0]
+    # The country still comes with the fare; the city falls back to the code of the airport.
+    assert (trip["city"], trip["country_code"]) == ("BIO", "ES")
+
+
+async def test_easyjet_failure_keeps_old_trips(make_search, easyjet: Easyjet, clock: Clock) -> None:
+    _bilbao(easyjet)
+    search = await make_search(sources=["easyjet"])
+    easyjet.status = 500
+    clock.tick(timedelta(hours=12, minutes=1))
+    await search.tick()
+    state = search.result()["sources"]["easyjet"]
+    assert "500" in state["error"]
+    assert state["last_success"] == "2026-11-04T10:00:00+00:00"
+    assert _week(search, 1)["trips"][0]["price"] == 95.0
+    # Not tried again before the next interval: easyJet's site has a bot manager.
+    calls = len(easyjet.calls)
+    clock.tick(timedelta(minutes=31))
+    await search.tick()
+    assert len(easyjet.calls) == calls
+
+
+async def test_easyjet_block_stops_the_round(make_search, easyjet: Easyjet) -> None:
+    _bilbao(easyjet)
+    easyjet.status = 403
+    search = await make_search(sources=["easyjet"])
+    assert len(easyjet.calls) == 1
+    assert "403" in search.result()["sources"]["easyjet"]["error"]

@@ -31,6 +31,7 @@ from .const import (
     APP_URL,
     CONF_DESTINATIONS,
     CONF_DIRECT_ONLY,
+    CONF_EASYJET_INTERVAL,
     CONF_EXCLUDE_COUNTRIES,
     CONF_GOOGLE_DESTINATIONS,
     CONF_GOOGLE_INTERVAL,
@@ -49,6 +50,7 @@ from .const import (
     CONF_URL,
     CONF_WEEKS,
     DEFAULT_DIRECT_ONLY,
+    DEFAULT_EASYJET_HOURS,
     DEFAULT_GOOGLE_HOURS,
     DEFAULT_OUTBOUND_DAY,
     DEFAULT_OUTBOUND_FROM,
@@ -61,6 +63,7 @@ from .const import (
     DEFAULT_URL,
     DEFAULT_WEEKS,
     DOMAIN,
+    EASYJET_MIN_HOURS,
     GOOGLE_MIN_HOURS,
     GUIDE_URL,
     MAX_START_IN_WEEKS,
@@ -122,6 +125,7 @@ USER_SCHEMA = vol.Schema({vol.Required(CONF_NAME): TextSelector()}).extend(SEARC
 OPTIONS_SCHEMA = SEARCH_SCHEMA.extend(
     {
         vol.Required(CONF_RYANAIR_INTERVAL, default=DEFAULT_RYANAIR_HOURS): _number(1, 24, "h"),
+        vol.Required(CONF_EASYJET_INTERVAL, default=DEFAULT_EASYJET_HOURS): _number(EASYJET_MIN_HOURS, 168, "h"),
         vol.Required(CONF_GOOGLE_INTERVAL, default=DEFAULT_GOOGLE_HOURS): _number(GOOGLE_MIN_HOURS, 168, "h"),
     }
 )
@@ -209,8 +213,8 @@ def validate(user_input: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, s
         errors[CONF_OUTBOUND_TO] = "invalid_hours"
     if options[CONF_RETURN_FROM] >= options[CONF_RETURN_TO]:
         errors[CONF_RETURN_TO] = "invalid_hours"
-    # The interval cannot go under GOOGLE_MIN_HOURS: its field does not accept it.
-    for key in (CONF_RYANAIR_INTERVAL, CONF_GOOGLE_INTERVAL):
+    # The intervals cannot go under GOOGLE_MIN_HOURS and EASYJET_MIN_HOURS: their fields do not accept it.
+    for key in (CONF_RYANAIR_INTERVAL, CONF_EASYJET_INTERVAL, CONF_GOOGLE_INTERVAL):
         if key in user_input:
             options[key] = int(user_input[key])
     return options, errors

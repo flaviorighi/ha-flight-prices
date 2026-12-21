@@ -34,8 +34,34 @@ from .const import (
     DEFAULT_RETURN_TO,
     DEFAULT_START_IN_WEEKS,
     DEFAULT_WEEKS,
-    SOURCE_RYANAIR,
+    SOURCE_GOOGLE,
 )
+
+# The cities with more than one airport easyJet flies to, by their IATA city code, as Google Flights
+# and the lists of destinations use them. Other airports keep their own code.
+CITY_CODES: Mapping[str, str] = {
+    "LGW": "LON",
+    "LTN": "LON",
+    "STN": "LON",
+    "SEN": "LON",
+    "LHR": "LON",
+    "LCY": "LON",
+    "CDG": "PAR",
+    "ORY": "PAR",
+    "BVA": "PAR",
+    "MXP": "MIL",
+    "LIN": "MIL",
+    "BGY": "MIL",
+    "FCO": "ROM",
+    "CIA": "ROM",
+    "TFS": "TCI",
+    "TFN": "TCI",
+}
+
+
+def city_code(airport: str) -> str:
+    """The code a destination is grouped by: the city for London, Paris and the like, else the airport."""
+    return CITY_CODES.get(airport, airport)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -244,13 +270,13 @@ class SearchParams:
 
     def origins_for(self, source: str) -> tuple[str, ...]:
         """The departure airports a source searches from."""
-        if source != SOURCE_RYANAIR and self.google_origins:
+        if source == SOURCE_GOOGLE and self.google_origins:
             return self.google_origins
         return self.origins
 
     def destinations_for(self, source: str) -> tuple[str, ...]:
-        """The destinations a source searches; empty means anywhere (Ryanair only)."""
-        if source != SOURCE_RYANAIR and self.google_destinations:
+        """The destinations a source searches; empty means anywhere (not on Google)."""
+        if source == SOURCE_GOOGLE and self.google_destinations:
             return self.google_destinations
         return self.destinations
 
@@ -277,8 +303,8 @@ class SearchParams:
         # Only when set: the searches saved before the option keep their fingerprint, and their results.
         if self.start_in_weeks != DEFAULT_START_IN_WEEKS:
             what["start_in_weeks"] = self.start_in_weeks
-        # Ryanair only flies direct.
-        if source != SOURCE_RYANAIR:
+        # Ryanair and easyJet only fly direct.
+        if source == SOURCE_GOOGLE:
             what["direct_only"] = self.direct_only
         return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()[:16]
 

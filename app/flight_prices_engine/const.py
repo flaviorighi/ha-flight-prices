@@ -28,10 +28,12 @@ CONF_DIRECT_ONLY: Final = "direct_only"
 CONF_EXCLUDE_COUNTRIES: Final = "exclude_countries"
 CONF_RYANAIR_INTERVAL: Final = "ryanair_interval"
 CONF_GOOGLE_INTERVAL: Final = "google_interval"
+CONF_EASYJET_INTERVAL: Final = "easyjet_interval"
 
 SOURCE_RYANAIR: Final = "ryanair"
 SOURCE_GOOGLE: Final = "google"
-SOURCES: Final = (SOURCE_RYANAIR, SOURCE_GOOGLE)
+SOURCE_EASYJET: Final = "easyjet"
+SOURCES: Final = (SOURCE_RYANAIR, SOURCE_EASYJET, SOURCE_GOOGLE)
 
 DEFAULT_WEEKS: Final = 8
 MAX_WEEKS: Final = 12
@@ -48,6 +50,8 @@ DEFAULT_RETURN_TO: Final = 24
 DEFAULT_DIRECT_ONLY: Final = True
 DEFAULT_RYANAIR_HOURS: Final = 3
 DEFAULT_GOOGLE_HOURS: Final = 24
+# A round asks for every route of the departure airports: a few hundred requests from a large airport.
+DEFAULT_EASYJET_HOURS: Final = 12
 # Google Flights has no published limit: too many automatic searches get the home's IP address a
 # captcha. These limits are ours, kept well above what has run for weeks without a block (224
 # requests a day, 20 to 30 seconds apart) and well below anything aggressive.
@@ -61,6 +65,8 @@ TICK: Final = timedelta(minutes=15)
 
 # Ryanair answers in a fraction of a second; a short pause keeps the requests polite.
 RYANAIR_DELAY: Final = 1.0
+# easyJet's API answers as fast; its site has a bot manager, so the requests are spaced a little more.
+EASYJET_DELAY: Final = 1.5
 # Google Flights is read without an API: the requests are spread out, so a search of
 # 160 pages takes about an hour, and a block stops it at once.
 GOOGLE_DELAY: Final = (20.0, 30.0)

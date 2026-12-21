@@ -12,12 +12,13 @@ Because the prices are sensors, the rest of your home can act on them: a notific
 
 *The card that comes with the integration, with made-up data.*
 
-Prices come from two sources, both read without an API key:
+Prices come from three sources, all read without an API key:
 
 - **Ryanair**, through the fare finder behind ryanair.com. One request per departure airport and week returns the cheapest return fare to every destination, so this is the source that can search **anywhere**. Ryanair group flights only.
+- **easyJet**, through the low fare finder behind easyjet.com. One request lists every route; then each route of your departure airports gives the cheapest flight of every day, out and back, so easyJet can search **anywhere** too. Outbound and return are one-way fares added up, as easyJet sells them. A large airport makes a few hundred requests a round.
 - **Google Flights**, read from its search page with [fast-flights](https://github.com/AWeirdDev/flights) building the search: every airline, but only for a list of destinations, one one-way search per request. Outbound and return are searched separately and added up: exact for low-cost airlines, an upper bound for airlines that price return trips lower. The booking links open Google Flights with the same hours and stops: a return search when one airline flies both ways (it may show a lower return fare), two one-way searches when the trip pairs two airlines.
 
-> Neither source is an official API. They can change or stop answering at any time, and reading Google Flights automatically is against Google's terms of service. The integration keeps the requests few and spread out (see below) and stops at the first sign of a block. Use it for personal use, at your own risk.
+> None of the sources is an official API. They can change or stop answering at any time, and reading Google Flights automatically is against Google's terms of service. The integration keeps the requests few and spread out (see below) and stops at the first sign of a block. Use it for personal use, at your own risk.
 
 ## What you get
 
@@ -28,7 +29,7 @@ One device per search, with these sensors (prices for one adult, return trip):
 | Week 1 … Week N | Cheapest trip of that week | `outbound_date`, `return_date`, the search (`origins`, `outbound_hours` and `return_hours` as `[from, to]`), `destinations_found`, `trips`: up to 30 trips, cheapest first, one per destination and departure airport, with city, country, country code, departure airport, price, airline, source, outbound and return flights (times, flight numbers, stops) and a booking link (`link`; with two airlines on Google Flights the trip is two tickets, so `link` is the outbound search and `return_link` the return one) |
 | Cheapest trip | Cheapest trip of all the weeks | `outbound_date`, `return_date`, `city`, `trip` |
 | One per destination, with a list | Cheapest trip to it over the weeks | `city`, `outbound_date`, `weeks` (price per week), `trip` |
-| Ryanair search, Google Flights search (diagnostic) | Last successful search | `last_attempt`, `error`, `trips`, `running` |
+| Ryanair search, easyJet search, Google Flights search (diagnostic) | Last successful search | `last_attempt`, `error`, `trips`, `running` |
 
 ![The sensors of one search](https://raw.githubusercontent.com/flaviorighi/ha-flight-prices/main/docs/images/device.png)
 
@@ -109,6 +110,7 @@ Both trigger when the price goes under the figure, not again at every search whi
 | Source | Requests per search | Default interval |
 |---|---|---|
 | Ryanair | airports × weeks (2 × 8 = 16), one second apart | 3 hours |
+| easyJet | 1 for the routes, then per route of the departure airports 2, plus 1 for each week whose cheapest flight of the day leaves outside the hours (from Milan Malpensa, 8 weeks: about 330), 1.5 seconds apart | 12 hours |
 | Google Flights | weeks × Google destinations × Google departure airports × 2 (8 × 5 × 1 × 2 = 80), 20 to 30 seconds apart, about half an hour in all | 24 hours |
 
 The Google search runs in the background. Its round stops at the first block (consent page, captcha, HTTP 429) or after 5 errors in a row, and is tried again at the next interval. A return is not searched when the outbound found nothing. Results are saved, so a restart of Home Assistant or a change of options shows them at once without searching again, unless the search itself changed.
@@ -146,17 +148,17 @@ Then add the integration in **Settings → Devices & services**. The options can
 | Option | What it is | Default |
 |---|---|---|
 | Departure airports | IATA codes; every trip comes back to the airport it left from | none, required |
-| Destinations | IATA codes of airports or cities (`LON` is every London airport) | empty: anywhere (Ryanair only) |
+| Destinations | IATA codes of airports or cities (`LON` is every London airport) | empty: anywhere (Ryanair and easyJet only) |
 | Leave out countries | ISO codes, such as `IT` for flights within Italy; applied to what was found, so changing it needs no new search | none |
-| Sources | Ryanair, Google Flights or both | Ryanair |
-| Google Flights destinations | Searched only on Google Flights, so Ryanair can keep searching anywhere | empty: the destinations above |
+| Sources | Ryanair, easyJet, Google Flights, in any combination | Ryanair |
+| Google Flights destinations | Searched only on Google Flights, so Ryanair and easyJet can keep searching anywhere | empty: the destinations above |
 | Google Flights departure airports | Only these of the departure airports are searched on Google Flights, for example the ones Ryanair does not cover well | empty: all of them |
 | Start in (weeks) | How many weeks from now the search starts: 0 is the coming week, 4 about a month from now (0 to 26). The weeks before cost no requests | 0 |
 | Weeks | How many weeks to search, from the first one (1 to 12) | 8 |
 | Outbound day and departure hours | Any weekday; hours from 0 to 24, 24 being midnight | Friday, 19 to 24 |
 | Return day and departure hours | Any weekday; a return day before the outbound day means the week after (Saturday to Monday) | Sunday, 14 to 24 |
-| Direct flights only | Google Flights only: Ryanair always flies direct | yes |
-| Ryanair / Google Flights search every | Hours between two searches: Ryanair 1 to 24, Google Flights 12 to 168 | 3 / 24 |
+| Direct flights only | Google Flights only: Ryanair and easyJet always fly direct | yes |
+| Ryanair / easyJet / Google Flights search every | Hours between two searches: Ryanair 1 to 24, easyJet 6 to 168, Google Flights 12 to 168 | 3 / 12 / 24 |
 
 ## Development
 
@@ -189,4 +191,4 @@ Built with the help of AI coding agents (Claude Code), under the author's direct
 
 ## License
 
-MIT. Ryanair and Google Flights are trademarks of their owners; this project is not affiliated with them.
+MIT. Ryanair, easyJet and Google Flights are trademarks of their owners; this project is not affiliated with them.
