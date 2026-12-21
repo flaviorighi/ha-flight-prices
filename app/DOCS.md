@@ -46,7 +46,7 @@ The same image runs with Docker or Podman, next to a Home Assistant in a contain
 docker run -d --name flight-prices --restart unless-stopped \
   -p 8765:8765 -v flight-prices:/data \
   -e FLIGHT_PRICES_PASSWORD=choose-a-password \
-  ghcr.io/flaviorighi/flight-prices-app:1.0.0b1
+  ghcr.io/flaviorighi/flight-prices-app:1.0.0b2
 ```
 
 Then add the integration with the address `http://<host>:8765` and the password. The same address in
