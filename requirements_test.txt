@@ -1,3 +1,5 @@
 pytest-homeassistant-custom-component==0.13.375
+# 10.0 dropped util.recover_adapter, which the fixtures of pytest-homeassistant-custom-component 0.13.375 patch.
+habluetooth==9.0.0
 pytest-timeout==2.4.0
 ruff==0.17.7
