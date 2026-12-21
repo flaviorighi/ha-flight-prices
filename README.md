@@ -132,7 +132,7 @@ Flight Prices has two parts: the **app** searches, outside Home Assistant, and t
 docker run -d --name flight-prices --restart unless-stopped \
   -p 8765:8765 -v flight-prices:/data \
   -e FLIGHT_PRICES_PASSWORD=choose-a-password \
-  ghcr.io/flaviorighi/flight-prices-app:1.0.0b0
+  ghcr.io/flaviorighi/flight-prices-app:1.0.0b1
 ```
 
 The integration then asks for its address, such as `http://192.168.1.10:8765`, and the password. Without a password anyone who can reach the port can start searches from your connection.
