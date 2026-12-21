@@ -27,8 +27,13 @@ from . import SourceBlocked, SourceError
 _LOGGER = logging.getLogger(__name__)
 
 URL = "https://www.google.com/travel/flights"
-# The answer to Google's consent page, as a browser in the EU would send it.
-CONSENT_COOKIES = "CONSENT=YES+cb.20230810-00-p0.it+FX+874; SOCS=CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAml0IAEaBgiA_LyaBg"
+# The answer to Google's consent page, as a browser in the EU would send it. They go in the
+# client's cookie store, not in a cookie header: with a header the client leaves out the cookies
+# Google sets (those of its cookie sync among them), and Google keeps sending us through the sync.
+CONSENT_COOKIES = {
+    "CONSENT": "YES+cb.20230810-00-p0.it+FX+874",
+    "SOCS": "CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAml0IAEaBgiA_LyaBg",
+}
 TIMEOUT = 30.0
 REDIRECTS = (301, 302, 303, 307, 308)
 # Steps of Google's cookie sync (/sgsync) followed before giving up.
@@ -116,13 +121,14 @@ class GoogleSource:
                 follow_redirects=False,
                 timeout=TIMEOUT,
             )
-        response = self._get(URL, params=params, headers={"cookie": CONSENT_COOKIES})
+            self._client.set_cookies("https://www.google.com", CONSENT_COOKIES)
+        response = self._get(URL, params=params)
         location = _redirect(response)
         if location and _is_sync(location):
             # A browser follows it, gets its cookies and comes back to the page: so do we, once.
             _LOGGER.info("Google Flights sent the search through %s", location)
             self._sync(location)
-            response = self._get(URL, params=params, headers={"cookie": CONSENT_COOKIES})
+            response = self._get(URL, params=params)
             location = _redirect(response)
         if location is not None:
             _LOGGER.warning("Google Flights redirected the search to %s", location)
@@ -146,7 +152,7 @@ class GoogleSource:
         for _ in range(MAX_SYNC_HOPS):
             if not _is_google(location):
                 raise SourceBlocked(f"Google Flights sent the cookie sync to {location.split('?')[0]}")
-            response = self._get(location, headers={"cookie": CONSENT_COOKIES})
+            response = self._get(location)
             next_location = _redirect(response, location)
             if next_location is None or _is_search(next_location):
                 return

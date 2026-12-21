@@ -15,7 +15,7 @@ from yarl import URL
 from flight_prices_engine.models import Hours
 from flight_prices_engine.sources import SourceBlocked, SourceError
 from flight_prices_engine.sources.easyjet import Airport, EasyjetSource, cheapest_within, parse_airports
-from flight_prices_engine.sources.google import GoogleSource, Place, city_from_airport, parse_page
+from flight_prices_engine.sources.google import CONSENT_COOKIES, GoogleSource, Place, city_from_airport, parse_page
 from flight_prices_engine.sources.ryanair import RyanairSource
 
 from .conftest import EASYJET_AIRPORTS_PAGE, Easyjet, Ryanair, ej_fare, ryanair_payload
@@ -200,8 +200,9 @@ def test_google_refusals(status: int, location: str, error: type[Exception]) -> 
     with patch("flight_prices_engine.sources.google.Client") as client, pytest.raises(error):
         client.return_value.get.return_value = response
         source.search(OUT, "MXP", "LIS", EVENING, True)
-    # The consent cookies go with every request.
-    assert "SOCS=" in client.return_value.get.call_args.kwargs["headers"]["cookie"]
+    # The consent cookies are in the cookie store, never in a header that would hide Google's own.
+    client.return_value.set_cookies.assert_called_once_with("https://www.google.com", CONSENT_COOKIES)
+    assert "headers" not in client.return_value.get.call_args.kwargs
 
 
 SYNC = "https://www.google.com/sgsync?continue=https://www.google.com/travel/flights?tfs%3Dx"
